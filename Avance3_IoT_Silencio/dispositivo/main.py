@@ -10,7 +10,7 @@ from mqtt_simple import MQTTClient, MQTTException
 
 BROKER = "broker.hivemq.com"
 PUERTO = 1883
-PREFIJO = "utp/ds8/grupo-demo/monitoreo-incendios-a3"
+PREFIJO = "utp/ds8/g01-prueba-01/monitoreo-incendios-a3"
 DISPOSITIVO = "ESP32_ESTACION_01"
 INTERVALO_S = 5
 ASOCIACION_WIFI_MS = 30000

@@ -8,6 +8,35 @@ El receptor revisa los datos antes de guardarlos en CSV. También registra si la
 
 Agregamos el botón azul **Silenciar alarma** para poder pausar el sonido mientras revisamos una alerta. Si la estación está en `PELIGRO`, una pulsación silencia el buzzer por 15 segundos. Durante la pausa, el LED rojo queda fijo y las lecturas siguen llegando. Si el peligro continúa, el buzzer vuelve a sonar. El botón se puede usar una vez por cada episodio de peligro.
 
+## Iniciar el proyecto con doble clic (Windows)
+
+1. Abre **Iniciar-Proyecto.cmd** desde la carpeta principal. Necesitas tener Python instalado.
+2. La primera vez, pega el valor completo de `PREFIJO` de tu `main.py` de Wokwi. El inicio guarda ese valor y prepara las dependencias. Si cambias de grupo, actualiza `Avance3_IoT_Silencio/prefijo-local.txt`.
+3. El inicio abre Wokwi y el dashboard, que intenta conectarse con el prefijo guardado. En Wokwi, pulsa **Start the simulation**. Deja abierta la ventana del receptor mientras usas el proyecto. Pulsa **Ctrl+C** en esa ventana para detener el receptor y el dashboard.
+
+Los pasos manuales de abajo también sirven para ejecutar cada parte por separado.
+
+## Enviar las lecturas al profesor
+
+El nodo usa el usuario `g2` y el puerto 1883. Al iniciarlo, escribe la IP actual del broker del profesor y su contraseña cuando la terminal las pida. También puedes indicar la dirección en la variable de entorno `MQTT_BROKER`.
+
+1. Inicia el receptor con **Iniciar-Proyecto.cmd** y pulsa Start en Wokwi. Comprueba que el receptor muestra [RX].
+2. Abre otra terminal de PowerShell en la carpeta principal del proyecto y ejecuta el comando siguiente.
+3. Comprueba la línea `[CONFIG] Telemetría`. El profesor debe suscribirse exactamente a ese tema en el mismo broker. El valor predeterminado de la copia del equipo es `utp/ds8/g2/telemetria`. Para usar `g2/telemetria`, ejecuta `$env:MQTT_TEMA_TELEMETRIA = "g2/telemetria"` en esa terminal antes de iniciar el nodo.
+4. Mueve el potenciómetro y comprueba el cambio de gas en los mensajes [TELEMETRÍA CONFIRMADA] y en el cliente del profesor.
+5. Pulsa Ctrl+C en la terminal del nodo para detener el envío y publicar OFFLINE.
+
+```powershell
+.\Avance3_IoT_Silencio\.venv\Scripts\python.exe .\Avance3_IoT_Silencio\backend\nodo_local.py
+```
+
+El nodo toma la última lectura válida de `Avance3_IoT_Silencio/registros/historial_lecturas*.csv` y la publica cada dos segundos. Wokwi publica normalmente cada cinco segundos, así que una lectura puede repetirse en varios envíos. Conserva fecha_recepcion y omite muestras de más de 15 segundos. Si aparece [SIN DATOS RECIENTES], revisa que Wokwi y el receptor sigan funcionando. REGISTROS permite indicar otra carpeta si el receptor usa una salida personalizada.
+
+El JSON conserva los campos del backend e incluye nodo, gas, temperatura, humedad, estado_actuador, actuador y nivel. Gas corresponde a gas_adc y conserva las unidades ADC. Actuador representa alarma_activa. Durante el silencio del buzzer, la alarma sigue activa y buzzer_silenciado informa la pausa. ONLINE en `utp/ds8/g2/estado` describe la conexión del nodo Python.
+
+El profesor puede publicar `{"umbral_gas":2200}` en `utp/ds8/g2/ordenes`. La función on_message valida el mensaje y el bucle principal usa enviar.py para transmitir la orden a Wokwi. El prefijo de Wokwi se toma de prefijo-local.txt. Comprueba [ORDEN APLICADA] en la simulación. También admite `{"accion":"publicar","valor":false}` y el valor true para reanudar la publicación.
+
+
 ## Poner en marcha el circuito en Wokwi
 
 1. Abre nuestro proyecto en Wokwi. Para hacer una prueba aparte, puedes usar **Save a copy**. [Proyecto del equipo](https://wokwi.com/projects/480352064884833281)
@@ -73,3 +102,20 @@ Para contar los 15 segundos usamos `ticks_add` y `ticks_diff`. Revisamos el tiem
 ## Pruebas del avance
 
 Probamos la lectura normal, una orden válida y una inválida, el rechazo de datos incorrectos y la recuperación después de un corte de Wi-Fi. También comprobamos qué pasa al reiniciar, al dejar de publicar con la estación conectada y al detener la simulación.
+
+
+## Laboratorio de persistencia con SQLite
+
+El receptor principal guarda las lecturas de Wokwi en CSV. En la carpeta [laboratorio_persistencia_api](laboratorio_persistencia_api/) está la práctica independiente de SQLite. Su API y su ingestor MQTT guardan lecturas en la tabla `registros` y el ingestor guarda los cambios de estado y rechazos en `eventos`.
+
+1. Desde Windows, abre `laboratorio_persistencia_api/Iniciar-Laboratorio.cmd`. Se preparan las dependencias y se abre el panel local en el puerto 5000. La API crea `proyecto.db` en la carpeta del laboratorio al consultar o guardar datos.
+2. Con el panel abierto, ejecuta estos comandos en PowerShell desde la raíz del repositorio. El cliente envía una lectura de prueba a la API y el último comando consulta los datos guardados.
+
+```powershell
+Set-Location .\laboratorio_persistencia_api
+..\.venv\Scripts\python.exe cliente.py --cantidad 1
+..\.venv\Scripts\python.exe consultas.py ultimos -n 1
+..\.venv\Scripts\python.exe pruebas_locales.py
+```
+
+El ingestor del laboratorio usa el tema `utp/ds8/<grupo>/monitoreo-incendios-a3/telemetria`. Su formato representa la alarma y el silencio del buzzer con los enteros `0` y `1`. Puedes ver los campos y restricciones en el [esquema SQL](laboratorio_persistencia_api/evidencias/esquema.sql).

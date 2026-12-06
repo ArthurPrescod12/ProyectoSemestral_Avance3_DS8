@@ -499,6 +499,13 @@ function iniciar() {
       render();
     }
   }, 500);
+
+  const prefijoInicial = new URLSearchParams(location.search).get("prefijo");
+  if (prefijoInicial) {
+    $("prefijo").value = prefijoInicial;
+    $("modal-fuente").showModal();
+    $("form-mqtt").requestSubmit();
+  }
 }
 
 if (typeof document !== "undefined") iniciar();
